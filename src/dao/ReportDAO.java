@@ -26,8 +26,13 @@ public class ReportDAO {
 	public record OfferingApplicationsRow(String offerno, String title, long totalApplications) {
 
 	}
-
-	//preserves zero-activity parent record, uses LEFT JOIN
+	
+	public record EvaluationSummaryRow(String progcode,String progname,String status,
+									   long evaluatedCount, long applicantCount,
+									   double averageScore, double minimumScore, 
+									   double maximumScore) {}
+	
+	//preserves zero-activity parent record, uses LEFT JOIN to include applicants with zero submissions
     public ArrayList<ApplicantParticipationRow> getApplicantSubmissionParticipation(int year) throws SQLException {
 
         String query = """
@@ -66,7 +71,7 @@ public class ReportDAO {
         return rows;
     }
 	
-	//preserves zero-activity parent record, uses LEFT JOIN
+	//preserves zero-activity parent record, uses LEFT JOIN to include offerings that don't have applications
 	public ArrayList<OfferingApplicationsRow> getApplicationsReceivedByOffering(int year) throws SQLException {
 
 		String query = """
@@ -105,4 +110,61 @@ public class ReportDAO {
 		return rows;
 	}	
 	
+	// group SAVED EVALUATIONS by program, and CURRENT APPLICATION STATUS
+	public ArrayList<EvaluationSummaryRow> getApplicationEvaluationSummary(LocalDate start, LocalDate end, String programCode, String model, 
+	String status, int minimum) throws SQLException {
+		
+		String query = """
+            SELECT p.progcode, p.progname, a.status,
+                COUNT(a.appno) AS evaluated_count,
+                COUNT(DISTINCT a.studno) AS applicant_count,
+                ROUND(AVG(a.score), 2) AS average_score,
+                MIN(a.score) AS minimum_score,
+                MAX(a.score) AS maximum_score
+            FROM application a
+            JOIN offering o ON a.offerno = o.offerno
+            JOIN program p ON o.progcode = p.progcode
+            WHERE a.evaldate BETWEEN ? AND ?
+                AND a.score IS NOT NULL
+                AND (? = '' OR p.progcode = ?)
+                AND (? = 'All' OR p.progtype = ?)
+                AND (? = 'All' OR a.status = ?)
+            GROUP BY p.progcode, p.progname, a.status
+            HAVING COUNT(a.appno) >= ?
+            ORDER BY evaluated_count DESC, p.progcode, a.status
+		""";
+		
+		ArrayList<EvaluationSummaryRow> rows = new ArrayList<>();
+
+        try (Connection conn = dbConn.connect();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+            pstmt.setDate(1, Date.valueOf(start));
+            pstmt.setDate(2, Date.valueOf(end));
+            pstmt.setString(3, programCode);
+            pstmt.setString(4, programCode);
+            pstmt.setString(5, model);
+            pstmt.setString(6, model);
+            pstmt.setString(7, status);
+            pstmt.setString(8, status);
+            pstmt.setInt(9, minimum);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new EvaluationSummaryRow(
+                        rs.getString("progcode"),
+                        rs.getString("progname"),
+                        rs.getString("status"),
+                        rs.getLong("evaluated_count"),
+                        rs.getLong("applicant_count"),
+                        rs.getDouble("average_score"),
+                        rs.getDouble("minimum_score"),
+                        rs.getDouble("maximum_score")
+                    ));
+                }
+            }
+        }
+		
+		return rows;
+	}
 }
