@@ -19,14 +19,16 @@ public class ReportDAO {
         this.dbConn = dbConn;
     }
 
-    public record ApplicantParticipationRow(String studno, String fullname, long totalSubmissions) {
-
-    }
-	
-	public record OfferingApplicationsRow(String offerno, String title, long totalApplications) {
-
+	public record ApplicantParticipationRow(String studno, String fullname, String collcode,
+											long totalSubmissions, long distinctPrograms){
+												
 	}
 	
+public record OfferingApplicationsRow(String offerno, String title, String progcode, String progtype,
+					long totalApplications, LocalDate earliestSubmission, LocalDate latestSubmission){
+						
+}
+
 	public record EvaluationSummaryRow(String progcode,String progname,String status,
 									   long evaluatedCount, long applicantCount,
 									   double averageScore, double minimumScore, 
@@ -45,37 +47,56 @@ public class ReportDAO {
 	=========================================*/	
 	
 	//preserves zero-activity parent record, uses LEFT JOIN to include applicants with zero submissions
-    public ArrayList<ApplicantParticipationRow> getApplicantSubmissionParticipation(int year) throws SQLException {
+    public ArrayList<ApplicantParticipationRow> getApplicantSubmissionParticipation(
+													LocalDate start, LocalDate end,
+													String studentNumber, String name,
+													String collegeCode, int minimum) throws SQLException {
 
         String query = """
-            SELECT a.studno, a.fullname,
-                COUNT(ap.appno) AS total_submissions
-            FROM applicant a
-            LEFT JOIN application ap
-                ON a.studno = ap.studno
-                AND ap.submitdt >= ?
-                AND ap.submitdt < ?
-            GROUP BY a.studno, a.fullname
-            ORDER BY total_submissions DESC, a.studno
+			SELECT a.studno, a.fullname, a.collcode,
+				COUNT(ap.appno) AS total_submissions,
+				COUNT(DISTINCT o.progcode) AS distinct_programs
+			FROM applicant a
+			LEFT JOIN application ap
+				ON a.studno = ap.studno
+				AND ap.submitdt BETWEEN ? AND ?
+			LEFT JOIN offering o
+				ON ap.offerno = o.offerno
+			WHERE a.regdate <= ?
+				AND (? = '' OR a.studno = ?)
+				AND (? = '' OR a.fullname LIKE CONCAT('%', ?, '%'))
+				AND (? = '' OR a.collcode = ?)
+			GROUP BY a.studno, a.fullname, a.collcode
+			HAVING COUNT(ap.appno) >= ?
+			ORDER BY total_submissions DESC, a.studno
             """;
 
-        LocalDate start = LocalDate.of(year, 1, 1);
-        LocalDate end = start.plusYears(1);
         ArrayList<ApplicantParticipationRow> rows = new ArrayList<>();
 
         try (Connection conn = dbConn.connect();
              PreparedStatement pstmt = conn.prepareStatement(query)) {
 
-            pstmt.setDate(1, Date.valueOf(start));
-            pstmt.setDate(2, Date.valueOf(end));
+			pstmt.setDate(1, Date.valueOf(start));
+			pstmt.setDate(2, Date.valueOf(end));
+			pstmt.setDate(3, Date.valueOf(end));
 
+			pstmt.setString(4, studentNumber);
+			pstmt.setString(5, studentNumber);
+			pstmt.setString(6, name);
+			pstmt.setString(7, name);
+			pstmt.setString(8, collegeCode);
+			pstmt.setString(9, collegeCode);
+			pstmt.setInt(10, minimum);
+			
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    rows.add(new ApplicantParticipationRow(
-                        rs.getString("studno"),
-                        rs.getString("fullname"),
-                        rs.getLong("total_submissions")
-                    ));
+					rows.add(new ApplicantParticipationRow(
+						rs.getString("studno"),
+						rs.getString("fullname"),
+						rs.getString("collcode"),
+						rs.getLong("total_submissions"),
+						rs.getLong("distinct_programs")
+					));
                 }
             }
         }
@@ -88,22 +109,28 @@ public class ReportDAO {
 	=========================================*/	
 	
 	//preserves zero-activity parent record, uses LEFT JOIN to include offerings that don't have applications
-	public ArrayList<OfferingApplicationsRow> getApplicationsReceivedByOffering(int year) throws SQLException {
+	public ArrayList<OfferingApplicationsRow> getApplicationsReceivedByOffering(
+			LocalDate start, LocalDate end, String offeringRef,
+			String programCode, String model, int minimum) throws SQLException {
 
 		String query = """
-			SELECT o.offerno, o.title,
-				COUNT(a.appno) AS total_applications
+			SELECT o.offerno, o.title, o.progcode, p.progtype,
+				COUNT(a.appno) AS total_applications,
+				MIN(a.submitdt) AS earliest_submission,
+				MAX(a.submitdt) AS latest_submission
 			FROM offering o
+			JOIN program p ON o.progcode = p.progcode
 			LEFT JOIN application a
 				ON o.offerno = a.offerno
-				AND a.submitdt >= ?
-				AND a.submitdt < ?
-			GROUP BY o.offerno, o.title
+				AND a.submitdt BETWEEN ? AND ?
+			WHERE (? = '' OR o.offerno = ?)
+				AND (? = '' OR o.progcode = ?)
+				AND (? = 'All' OR p.progtype = ?)
+			GROUP BY o.offerno, o.title, o.progcode, p.progtype
+			HAVING COUNT(a.appno) >= ?
 			ORDER BY total_applications DESC, o.offerno
 			""";
 
-		LocalDate start = LocalDate.of(year, 1, 1);
-		LocalDate end = start.plusYears(1);
 		ArrayList<OfferingApplicationsRow> rows = new ArrayList<>();
 
 		try (Connection conn = dbConn.connect();
@@ -111,20 +138,35 @@ public class ReportDAO {
 
 			pstmt.setDate(1, Date.valueOf(start));
 			pstmt.setDate(2, Date.valueOf(end));
+			pstmt.setString(3, offeringRef);
+			pstmt.setString(4, offeringRef);
+			pstmt.setString(5, programCode);
+			pstmt.setString(6, programCode);
+			pstmt.setString(7, model);
+			pstmt.setString(8, model);
+			pstmt.setInt(9, minimum);
 
 			try (ResultSet rs = pstmt.executeQuery()) {
 				while (rs.next()) {
+					Date earliest = rs.getDate("earliest_submission");
+					Date latest = rs.getDate("latest_submission");
+
 					rows.add(new OfferingApplicationsRow(
 						rs.getString("offerno"),
 						rs.getString("title"),
-						rs.getLong("total_applications")
+						rs.getString("progcode"),
+						rs.getString("progtype"),
+						rs.getLong("total_applications"),
+						earliest == null ? null : earliest.toLocalDate(),
+						latest == null ? null : latest.toLocalDate()
 					));
 				}
 			}
 		}
 
 		return rows;
-	}	
+	}
+
 	
 	/*=========================================
 	                 REPORT 3

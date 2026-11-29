@@ -18,23 +18,58 @@ public class ReportService {
         this.reportDAO = reportDAO;
     }
 
-    public ArrayList<ApplicantParticipationRow> getApplicantSubmissionParticipation(int year) throws SQLException {
+	public ArrayList<ApplicantParticipationRow> getApplicantSubmissionParticipation(
+			LocalDate start, LocalDate end,
+			String studentNumber, String name,
+			String collegeCode, int minimum) throws SQLException {
 
-        if (year < 1900 || year > 9998) {
-            throw new IllegalArgumentException("Invalid reporting year.");
-        }
-
-        return reportDAO.getApplicantSubmissionParticipation(year);
-    }
-	
-	public ArrayList<OfferingApplicationsRow> getApplicationsReceivedByOffering(int year) throws SQLException {
-
-		if (year < 1900 || year > 9998) {
-			throw new IllegalArgumentException("Invalid reporting year.");
+		if (start == null || end == null || start.isAfter(end)) {
+			throw new IllegalArgumentException("Invalid reporting period.");
 		}
 
-		return reportDAO.getApplicationsReceivedByOffering(year);
-	}		
+		if (minimum < 0) {
+			throw new IllegalArgumentException("Minimum count cannot be negative.");
+		}
+
+		studentNumber = studentNumber == null ? "" : studentNumber.trim();
+		name = name == null ? "" : name.trim();
+		collegeCode = collegeCode == null ? "" : collegeCode.trim().toUpperCase();
+
+		return reportDAO.getApplicantSubmissionParticipation(
+			start, end, studentNumber, name, collegeCode, minimum);
+	}
+	
+
+	public ArrayList<OfferingApplicationsRow> getApplicationsReceivedByOffering(
+			LocalDate start, LocalDate end, String offeringRef,
+			String programCode, String model, int minimum) throws SQLException {
+
+		if (start == null || end == null || start.isAfter(end)) {
+			throw new IllegalArgumentException("Invalid reporting period.");
+		}
+
+		if (minimum < 0) {
+			throw new IllegalArgumentException("Minimum count cannot be negative.");
+		}
+
+		offeringRef = offeringRef == null ? "" : offeringRef.trim();
+		programCode = programCode == null ? "" : programCode.trim();
+		model = model == null || model.isBlank() ? "All" : model.trim();
+
+		if (model.equalsIgnoreCase("All")) {
+			model = "All";
+		} else if (model.equalsIgnoreCase("FirstAward")) {
+			model = "FirstAward";
+		} else if (model.equalsIgnoreCase("Renewal")) {
+			model = "Renewal";
+		} else {
+			throw new IllegalArgumentException("Invalid program model.");
+		}
+
+		return reportDAO.getApplicationsReceivedByOffering(
+			start, end, offeringRef, programCode, model, minimum);
+	}
+	
 
 
     // Validates evaluation report filters before retrieving database results

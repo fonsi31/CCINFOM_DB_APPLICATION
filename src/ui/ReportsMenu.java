@@ -66,88 +66,204 @@ public class ReportsMenu {
 		}
 	}
 	
-	private void applicantParticipationReport(){
-		int year = -1;
-
+	/*=========================================
+	                 REPORT 1
+	=========================================*/	
+	
+	private void applicantParticipationReport() {
+		int minimum;
+		
 		TerminalManager.clearScreen();
 
-		System.out.println("Applicant Participation Report");
+		System.out.println("Applicant Submission Participation");
 		System.out.println("========================================");
-		System.out.print("Enter reporting year: ");
-		year = InputValidator.getValidInt(sc, 1900, 9998);
-
-		if (year == -1){
-			System.out.println("Invalid year!");
-			return;
-		}
 
 		try {
-			ArrayList<ApplicantParticipationRow> rows = reportService.getApplicantSubmissionParticipation(year);
+			//custom reporting period input, default to 2025-01-01, and 2025-12-31 as start date end date if blank
+			System.out.print("Start date (YYYY-MM-DD, blank = 2025-01-01): ");
+			String startInput = sc.nextLine().trim();
+
+			System.out.print("End date (YYYY-MM-DD, blank = 2025-12-31): ");
+			String endInput = sc.nextLine().trim();
+
+			if (startInput.isEmpty()) {
+				startInput = "2025-01-01";
+			}
+
+			if (endInput.isEmpty()) {
+				endInput = "2025-12-31";
+			}
+
+			LocalDate start = LocalDate.parse(startInput);
+			LocalDate end = LocalDate.parse(endInput);
+
+			// optional filters, allows the user to leave these fields blank
+			System.out.print("Student number (blank = All): ");
+			String studentNumber = sc.nextLine().trim();
+
+			System.out.print("Applicant name (blank = All): ");
+			String name = sc.nextLine().trim();
+
+			System.out.print("College code (blank = All): ");
+			String collegeCode = sc.nextLine().trim();
+
+			System.out.print("Minimum application count (blank = 0): ");
+			String minimumInput = sc.nextLine().trim();
+
+			minimum = 0;
+
+			if (!minimumInput.isEmpty()) {
+				minimum = Integer.parseInt(minimumInput);
+			}
+
+			ArrayList<ApplicantParticipationRow> rows =
+				reportService.getApplicantSubmissionParticipation(
+					start, end, studentNumber, name, collegeCode, minimum);
+
+			System.out.println();
+			System.out.println("Member 1 | Applicant Submission Participation");
+			System.out.println("Date basis: Application Submission Date");
+			System.out.println("Period: " + start + " to " + end);
+			System.out.println("Student: " + (studentNumber.isEmpty() ? "All" : studentNumber));
+			System.out.println("Name: " + (name.isEmpty() ? "All" : name));
+			System.out.println("College: " + (collegeCode.isEmpty() ? "All" : collegeCode));
+			System.out.println("Minimum applications: " + minimum);
+			System.out.println();
 
 			if (rows.isEmpty()) {
-				System.out.println("There is no applicant participation.");
+				System.out.println("No qualifying applicants found.");
 			} else {
-				System.out.printf("%-14s %-30s %12s%n", "Student Number", "Full Name", "Submissions");
-				System.out.println("--------------------------------------------------------------");
+				System.out.printf("%-14s %-30s %-8s %12s %12s%n",
+					"Student Number", "Full Name", "College",
+					"Applications", "Programs");
 
-				for (ApplicantParticipationRow row : rows){
-					System.out.printf("%-14s %-30s %12d%n", row.studno(), row.fullname(), row.totalSubmissions());
+				System.out.println("--------------------------------------------------------------------------------");
+
+				for (ApplicantParticipationRow row : rows) {
+					System.out.printf("%-14s %-30s %-8s %12d %12d%n",
+						row.studno(),
+						row.fullname(),
+						row.collcode(),
+						row.totalSubmissions(),
+						row.distinctPrograms());
 				}
 
-				System.out.println("--------------------------------------------------------------");
+				System.out.println("--------------------------------------------------------------------------------");
 				System.out.println("Total applicants: " + rows.size());
 			}
 
-		} catch (SQLException | IllegalArgumentException e) {
+		} catch (SQLException | IllegalArgumentException | DateTimeException e) {
 			System.out.println("Error generating a report: " + e.getMessage());
 		}
 
 		TerminalManager.pause(sc);
 	}
 	
+	/*=========================================
+	                 REPORT 2
+	=========================================*/	
 
-	private void applicationsReceivedByOfferingReport() {
-		int year = -1;
 
-		TerminalManager.clearScreen();
+private void applicationsReceivedByOfferingReport() {
+    TerminalManager.clearScreen();
 
-		System.out.println("Applications Received by Offering");
-		System.out.println("========================================");
-		System.out.print("Enter reporting year: ");
-		year = InputValidator.getValidInt(sc, 1900, 9998);
+    System.out.println("Applications Received by Offering");
+    System.out.println("========================================");
 
-		if (year == -1) {
-			System.out.println("Invalid year!");
-			TerminalManager.pause(sc);
-			return;
-		}
+    try {
+        //custom reporting period input, default to 2025-01-01, and 2025-12-31 as start date end date if blank
+        System.out.print("Start date (YYYY-MM-DD, blank = 2025-01-01): ");
+        String startInput = sc.nextLine().trim();
 
-		try {
-			ArrayList<OfferingApplicationsRow> rows = reportService.getApplicationsReceivedByOffering(year);
+        System.out.print("End date (YYYY-MM-DD, blank = 2025-12-31): ");
+        String endInput = sc.nextLine().trim();
 
-			if (rows.isEmpty()) {
-				System.out.println("There are no offerings.");
-			} else {
-				System.out.printf("%-14s %-50s %12s%n", "Offering No.", "Title", "Applications");
-				System.out.println("------------------------------------------------------------------------------");
+        if (startInput.isEmpty()) {
+            startInput = "2025-01-01";
+        }
 
-				for (OfferingApplicationsRow row : rows) {
-					System.out.printf("%-14s %-50s %12d%n",
-						row.offerno(),
-						row.title(),
-						row.totalApplications());
-				}
+        if (endInput.isEmpty()) {
+            endInput = "2025-12-31";
+        }
 
-				System.out.println("------------------------------------------------------------------------------");
-				System.out.println("Total offerings: " + rows.size());
-			}
+        LocalDate start = LocalDate.parse(startInput);
+        LocalDate end = LocalDate.parse(endInput);
 
-		} catch (SQLException | IllegalArgumentException e) {
-			System.out.println("Error generating a report: " + e.getMessage());
-		}
+        // optional filters, allows the user to leave these fields blank
+        System.out.print("Offering reference (blank = All): ");
+        String offeringRef = sc.nextLine().trim();
 
-		TerminalManager.pause(sc);
-	}
+        System.out.print("Program code (blank = All): ");
+        String programCode = sc.nextLine().trim();
+
+        System.out.print("Program model (All/FirstAward/Renewal, blank = All): ");
+        String model = sc.nextLine().trim();
+
+        System.out.print("Minimum application count (blank = 0): ");
+        String minimumInput = sc.nextLine().trim();
+
+        if (model.isEmpty()) {
+            model = "All";
+        }
+
+        int minimum = 0;
+
+        if (!minimumInput.isEmpty()) {
+            minimum = Integer.parseInt(minimumInput);
+        }
+
+        ArrayList<OfferingApplicationsRow> rows =
+            reportService.getApplicationsReceivedByOffering(
+                start, end, offeringRef, programCode, model, minimum);
+
+        System.out.println();
+        System.out.println("Member 2 | Applications Received by Offering");
+        System.out.println("Date basis: Application Submission Date");
+        System.out.println("Period: " + start + " to " + end);
+        System.out.println("Offering: " + (offeringRef.isEmpty() ? "All" : offeringRef));
+        System.out.println("Program: " + (programCode.isEmpty() ? "All" : programCode));
+        System.out.println("Model: " + model);
+        System.out.println("Minimum applications: " + minimum);
+        System.out.println();
+
+        if (rows.isEmpty()) {
+            System.out.println("No qualifying offerings found.");
+        } else {
+            System.out.printf(
+                "%-12s %-45s %-10s %-12s %12s %12s %12s%n",
+                "Offering", "Title", "Program", "Model",
+                "Applications", "Earliest", "Latest");
+
+            System.out.println("-----------------------------------------------------------------------------------------------------------------------------");
+
+            for (OfferingApplicationsRow row : rows) {
+                System.out.printf(
+                    "%-12s %-45.45s %-10s %-12s %12d %12s %12s%n",
+                    row.offerno(),
+                    row.title(),
+                    row.progcode(),
+                    row.progtype(),
+                    row.totalApplications(),
+                    row.earliestSubmission() == null ? "-" : row.earliestSubmission(),
+                    row.latestSubmission() == null ? "-" : row.latestSubmission()
+                );
+            }
+
+            System.out.println("-----------------------------------------------------------------------------------------------------------------------------");
+            System.out.println("Total offerings: " + rows.size());
+        }
+
+    } catch (SQLException | IllegalArgumentException | DateTimeException e) {
+        System.out.println("Error generating a report: " + e.getMessage());
+    }
+
+    TerminalManager.pause(sc);
+}
+
+	
+	/*=========================================
+	                 REPORT 3
+	=========================================*/	
 	
 	// summarizes saved evaluations, dated within the inclusive (optional) user-selected bounds.
 	// optional filters are added, and several applications evaluated by one student across multiple offers
@@ -256,7 +372,9 @@ public class ReportsMenu {
 		TerminalManager.pause(sc);
 	}
 	
-
+	/*=========================================
+	                 REPORT 4
+	=========================================*/	
     private void documentVerificationReport() {
         TerminalManager.clearScreen();
 
