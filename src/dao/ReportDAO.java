@@ -30,7 +30,19 @@ public class ReportDAO {
 	public record EvaluationSummaryRow(String progcode,String progname,String status,
 									   long evaluatedCount, long applicantCount,
 									   double averageScore, double minimumScore, 
-									   double maximumScore) {}
+									   double maximumScore) {
+										   
+	}
+	
+	public record DocumentVerificationRow(String doctype, String result,
+	     long documentCount, long applicationCount, long applicantCount,
+         LocalDate earliestReceipt,LocalDate latestReceipt){
+
+	}
+	
+	/*=========================================
+	                 REPORT 1
+	=========================================*/	
 	
 	//preserves zero-activity parent record, uses LEFT JOIN to include applicants with zero submissions
     public ArrayList<ApplicantParticipationRow> getApplicantSubmissionParticipation(int year) throws SQLException {
@@ -71,6 +83,10 @@ public class ReportDAO {
         return rows;
     }
 	
+	/*=========================================
+	                 REPORT 2
+	=========================================*/	
+	
 	//preserves zero-activity parent record, uses LEFT JOIN to include offerings that don't have applications
 	public ArrayList<OfferingApplicationsRow> getApplicationsReceivedByOffering(int year) throws SQLException {
 
@@ -109,6 +125,10 @@ public class ReportDAO {
 
 		return rows;
 	}	
+	
+	/*=========================================
+	                 REPORT 3
+	=========================================*/
 	
 	// group SAVED EVALUATIONS by program, and CURRENT APPLICATION STATUS
 	public ArrayList<EvaluationSummaryRow> getApplicationEvaluationSummary(LocalDate start, LocalDate end, String programCode, String model, 
@@ -167,4 +187,64 @@ public class ReportDAO {
 		
 		return rows;
 	}
+
+	/*=========================================
+	                 REPORT 4
+	=========================================*/
+
+    //groups received documents by category and current verification result
+    public ArrayList<DocumentVerificationRow> getDocumentSubmissionsByVerificationResult(
+            LocalDate start, LocalDate end, String category,
+            String result, String applicationRef, int minimum) throws SQLException {
+
+        String query = """
+            SELECT d.doctype, d.result,
+                COUNT(*) AS document_count,
+                COUNT(DISTINCT d.appno) AS application_count,
+                COUNT(DISTINCT a.studno) AS applicant_count,
+                MIN(d.recvdate) AS earliest_receipt,
+                MAX(d.recvdate) AS latest_receipt
+            FROM document d
+            JOIN application a ON d.appno = a.appno
+            WHERE d.recvdate BETWEEN ? AND ?
+                AND (? = 'All' OR d.doctype = ?)
+                AND (? = 'All' OR d.result = ?)
+                AND (? = '' OR d.appno = ?)
+            GROUP BY d.doctype, d.result
+            HAVING COUNT(*) >= ?
+            ORDER BY document_count DESC, d.doctype, d.result
+            """;
+
+        ArrayList<DocumentVerificationRow> rows = new ArrayList<>();
+
+        try (Connection conn = dbConn.connect();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+            pstmt.setDate(1, Date.valueOf(start));
+            pstmt.setDate(2, Date.valueOf(end));
+            pstmt.setString(3, category);
+            pstmt.setString(4, category);
+            pstmt.setString(5, result);
+            pstmt.setString(6, result);
+            pstmt.setString(7, applicationRef);
+            pstmt.setString(8, applicationRef);
+            pstmt.setInt(9, minimum);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new DocumentVerificationRow(
+                        rs.getString("doctype"),
+                        rs.getString("result"),
+                        rs.getLong("document_count"),
+                        rs.getLong("application_count"),
+                        rs.getLong("applicant_count"),
+                        rs.getDate("earliest_receipt").toLocalDate(),
+                        rs.getDate("latest_receipt").toLocalDate()
+                    ));
+                }
+            }
+        }
+
+        return rows;
+    }
 }

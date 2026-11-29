@@ -11,6 +11,7 @@ import java.time.DateTimeException;
 import dao.ReportDAO.ApplicantParticipationRow;
 import dao.ReportDAO.OfferingApplicationsRow;
 import dao.ReportDAO.EvaluationSummaryRow;
+import dao.ReportDAO.DocumentVerificationRow;
 
 public class ReportsMenu {
 	
@@ -51,6 +52,7 @@ public class ReportsMenu {
 					break;
 					
 				case 4:
+					documentVerificationReport();
 					break;
 					
 				case 5:
@@ -253,4 +255,107 @@ public class ReportsMenu {
 
 		TerminalManager.pause(sc);
 	}
+	
+
+    private void documentVerificationReport() {
+        TerminalManager.clearScreen();
+
+        System.out.println("Document Submissions by Verification Result");
+        System.out.println("========================================");
+
+        try {
+            //custom reporting period input, default to 2025-01-01, and 2025-12-31 as start date end date if blank
+            System.out.print("Start date (YYYY-MM-DD, blank = 2025-01-01): ");
+            String startInput = sc.nextLine().trim();
+
+            System.out.print("End date (YYYY-MM-DD, blank = 2025-12-31): ");
+            String endInput = sc.nextLine().trim();
+
+            if (startInput.isEmpty()) {
+                startInput = "2025-01-01";
+            }
+
+            if (endInput.isEmpty()) {
+                endInput = "2025-12-31";
+            }
+
+            LocalDate start = LocalDate.parse(startInput);
+            LocalDate end = LocalDate.parse(endInput);
+
+            // optional filters, allows the user to leave these fields blank
+            System.out.print("Document category (All/Identity/Grades/Income/Enrollment, blank = All): ");
+            String category = sc.nextLine().trim();
+
+            System.out.print("Verification result (All/Pending/Accepted/Rejected, blank = All): ");
+            String result = sc.nextLine().trim();
+
+            System.out.print("Application reference (blank = All): ");
+            String applicationRef = sc.nextLine().trim();
+
+            System.out.print("Minimum document count (blank = 0): ");
+            String minimumInput = sc.nextLine().trim();
+
+            if (category.isEmpty()) {
+                category = "All";
+            }
+
+            if (result.isEmpty()) {
+                result = "All";
+            }
+
+            int minimum = 0;
+
+            if (!minimumInput.isEmpty()) {
+                minimum = Integer.parseInt(minimumInput);
+            }
+
+            ArrayList<DocumentVerificationRow> rows =
+                reportService.getDocumentSubmissionsByVerificationResult(
+                    start, end, category, result, applicationRef, minimum);
+
+            System.out.println();
+            System.out.println("Document Submissions by Verification Result");
+            System.out.println("Date basis: Document Receipt Date");
+            System.out.println("Period: " + start + " to " + end);
+            System.out.println("Category: " + category);
+            System.out.println("Result: " + result);
+            System.out.println("Application: " + (applicationRef.isEmpty() ? "All" : applicationRef));
+            System.out.println("Minimum document count: " + minimum);
+            System.out.println();
+
+            if (rows.isEmpty()) {
+                System.out.println("No qualifying document records found.");
+            } else {
+                System.out.printf(
+                    "%-12s %-10s %10s %13s %11s %14s %14s%n",
+                    "Category", "Result", "Documents",
+                    "Applications", "Applicants", "Earliest", "Latest");
+
+                System.out.println(
+                    "---------------------------------------------------------------------------------------------------");
+
+                for (DocumentVerificationRow row : rows) {
+                    System.out.printf(
+                        "%-12s %-10s %10d %13d %11d %14s %14s%n",
+                        row.doctype(),
+                        row.result(),
+                        row.documentCount(),
+                        row.applicationCount(),
+                        row.applicantCount(),
+                        row.earliestReceipt(),
+                        row.latestReceipt()
+                    );
+                }
+
+                System.out.println(
+                    "---------------------------------------------------------------------------------------------------");
+                System.out.println("Total groups: " + rows.size());
+            }
+
+        } catch (SQLException | IllegalArgumentException | DateTimeException e) {
+            System.out.println("Error generating a report: " + e.getMessage());
+        }
+
+        TerminalManager.pause(sc);
+    }
 }	
