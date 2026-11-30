@@ -519,6 +519,3 @@ public class ApplicationDAO {
 	}
 	
 }
-	
-	
-	

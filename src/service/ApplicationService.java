@@ -296,37 +296,7 @@ public class ApplicationService {
 			throw new IllegalArgumentException("Submit date must be within the offering's application window");
 		}
 	}
-	
-	private void validateEvalDate(String input, ApplicationModel application) throws SQLException{
-		LocalDate evalDate;
-		
-		try {
-			evalDate = LocalDate.parse(input.trim());
-		}
-		catch(DateTimeParseException e) {
-			throw new IllegalArgumentException("Dates must use the format YYYY-MM-DD");
-		}
-		
-		if(evalDate.isBefore(application.getSubmitdt())) {
-			throw new IllegalArgumentException("Evaluation must happen on or after submission");
-		}
-	}
-	
-	private void validateDecDate(String input, ApplicationModel application) throws SQLException{
-		LocalDate decDate;
-		
-		try {
-			decDate = LocalDate.parse(input.trim());
-		}
-		catch(DateTimeParseException e) {
-			throw new IllegalArgumentException("Dates must use the format YYYY-MM-DD");
-		}
-		
-		if(decDate.isBefore(application.getEvaldate())) {
-			throw new IllegalArgumentException("Decision must happen on or after evaluation");
-		}
-	}
-	
+
 	//returns the application with this appno, or null if none exists
 	public ApplicationModel findByAppno(String appno) throws SQLException{
 		if(appno == null || appno.trim().isEmpty()) {
@@ -404,8 +374,8 @@ public class ApplicationService {
 		}
 		
 		//status = 'Submitted' in the query too, in case it was evaluated or decided since it was loaded
-		String query = "UPDATE application\n"
-				+ "SET revno = revno + 1, " + column + " = ?\n"
+		String query = "UPDATE APPLICATION\n"
+				+ "SET revno = revno + 1\n" + column + " = ?\n"
 				+ "WHERE appno = ?\n"
 				+ "AND revno = ?\n"
 				+ "AND status = 'Submitted'";
@@ -495,7 +465,7 @@ public class ApplicationService {
 		}
 		if(score.compareTo(BigDecimal.ZERO) < 0 || score.compareTo(new BigDecimal("100")) > 0) {
 			throw new IllegalArgumentException(
-					"Score should be within 0-100");
+		  			"Score should be within 0-100");
 		}
 		
 		//evaluator: required, fits evalby VARCHAR(100)
