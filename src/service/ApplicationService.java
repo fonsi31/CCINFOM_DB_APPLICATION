@@ -19,13 +19,11 @@ public class ApplicationService {
 	private ProgramService programService;
 	private OfferingService offeringService;
 	private ApplicantService applicantService;
-	private Scanner sc;
 	
-	public ApplicationService(ApplicationDAO applicationDAO,
-			Scanner sc, ProgramService programService, OfferingService offeringService,
+	public ApplicationService(ApplicationDAO applicationDAO, 
+			ProgramService programService, OfferingService offeringService,
 			ApplicantService applicantService) {
 		this.applicationDAO = applicationDAO;
-		this.sc = sc;
 		this.programService = programService;
 		this.offeringService = offeringService;
 		this.applicantService = applicantService;

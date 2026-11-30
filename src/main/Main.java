@@ -30,7 +30,7 @@ public class Main {
 		ApplicantService applicantService = new ApplicantService(applicantDAO);
 		OfferingService offeringService = new OfferingService(offeringDAO);
 		ProgramService programService = new ProgramService(programDAO);
-		ApplicationService applicationService = new ApplicationService(applicationDAO, sc, programService,
+		ApplicationService applicationService = new ApplicationService(applicationDAO, programService,
 				offeringService, applicantService);
 		ReportService reportService = new ReportService(reportDAO);	
 		//menus/uis (built innermost first, then passed to the menus that open them)
