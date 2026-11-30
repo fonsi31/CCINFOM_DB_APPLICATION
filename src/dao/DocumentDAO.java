@@ -79,6 +79,30 @@ public class DocumentDAO {
 		}
 	}
 	
+	public ArrayList<DocumentModel> findByAppno(String appno) throws SQLException{
+		String query = """
+				SELECT *
+				FROM document
+				WHERE appno = ?
+				""";
+		
+		ArrayList<DocumentModel> documents = new ArrayList<>();
+		
+		try(Connection conn = this.dbConn.connect();
+			PreparedStatement pstmt = conn.prepareStatement(query)){
+			
+			pstmt.setString(1, appno);
+			
+			try(ResultSet rs = pstmt.executeQuery()){
+				while(rs.next()) {
+					documents.add(this.instantiateDocument(rs));
+				}
+				
+				return documents;
+			}
+		}
+	}
+	
 	public ArrayList<DocType> getRequiredDocTypes(ProgramType progtype) throws SQLException{
 		String query = """
 				SELECT doctype
@@ -139,6 +163,36 @@ public class DocumentDAO {
 		}
 	}
 	
+	public boolean replaceDocument(LocalDate recvdate, String docref,
+			String appno, DocType doctype, int revno) throws SQLException{
+		String query = """
+				UPDATE document
+				SET recvdate = ?, docref = ?, result = 'Pending',
+				verdate = NULL, verifyby = NULL,
+				notes = NULL, revno = revno + 1
+				WHERE appno = ?
+				AND doctype = ?
+				AND revno = ?
+				AND EXISTS(
+					SELECT 1 FROM application
+					WHERE appno = ?
+					AND status = 'Submitted'
+				)
+				""";
+		
+		try(Connection conn = this.dbConn.connect();
+			PreparedStatement pstmt = conn.prepareStatement(query)){
+			
+			pstmt.setDate(1, Date.valueOf(recvdate));
+			pstmt.setString(2,  docref);
+			pstmt.setString(3, appno);
+			pstmt.setString(4, doctype.toDatabaseValue());
+			pstmt.setInt(5, revno);
+			pstmt.setString(6, appno);
+			
+			return pstmt.executeUpdate() > 0;
+		}
+	}
 	
 }
 

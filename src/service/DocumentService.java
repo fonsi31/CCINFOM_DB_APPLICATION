@@ -49,12 +49,7 @@ public class DocumentService {
 		}
 		
 		if(recvdate != null) {
-			if(recvdate.isBefore(application.getSubmitdt())) {
-				throw new IllegalArgumentException("document submission can't precede application submission");
-			}
-			if(recvdate.isAfter(LocalDate.now())) {
-				throw new IllegalArgumentException("document submission can't be in the future");
-			}
+			this.validateRecvdate(recvdate, application);
 		}
 		else {
 			recvdate = LocalDate.now();
@@ -147,4 +142,61 @@ public class DocumentService {
 					"The document or the application have been edited. Please reload.");
 		}
 	}
+	
+	public void replaceDocument(DocumentModel document, 
+			LocalDate newRecvdate, String newDocref) throws SQLException{
+		if(document == null) {
+			throw new IllegalArgumentException("No document supplied");
+		}
+		
+		ApplicationModel application = this.applicationService.findByAppno(document.getAppno());
+		
+		if(application == null) {
+			throw new IllegalArgumentException("No application found!");
+		}
+		
+		if (application.getStatus() != ApplicationStatus.SUBMITTED) {
+			throw new IllegalArgumentException("this application has already been evaluated or is final");
+		}
+		
+		if(newRecvdate == null) {
+			newRecvdate = LocalDate.now();
+		}
+	
+		this.validateRecvdate(newRecvdate, application);
+		
+		if(newDocref == null) {
+			throw new IllegalArgumentException("docref is required");
+		}
+		
+		newDocref = newDocref.trim();
+		
+		if(newDocref.equals("")) {
+			throw new IllegalArgumentException("docref can't be empty");
+		}
+		
+		if(newDocref.length() > 40) {
+			throw new IllegalArgumentException("docref should be at most 40 characters");
+		}
+		
+		boolean success = this.documentDao.replaceDocument(newRecvdate, newDocref,
+				document.getAppno(), document.getDoctype(), document.getRevno());
+		
+		if(!success) {
+			throw new IllegalStateException(
+				"Document or application has been edited by another user. Please reload");
+		}
+	}
+	
+	public void validateRecvdate(LocalDate recvdate, ApplicationModel application) {
+		if(recvdate.isAfter(LocalDate.now())) {
+			throw new IllegalArgumentException("New recvdate can't be in the future");
+		}
+		
+		if(recvdate.isBefore(application.getSubmitdt())) {
+			throw new IllegalArgumentException("document recvdate can't precede application submitdt");
+		}
+	}
+	
+	
 }
