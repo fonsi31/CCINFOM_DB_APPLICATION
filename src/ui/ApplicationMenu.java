@@ -10,13 +10,15 @@ public class ApplicationMenu {
 	private CreateApplicationMenu createMenu;
 	private ApplicationSearchMenu searchMenu;
 	private EditApplicationMenu editMenu;
+	private SelectApplicationMenu selectMenu;
 	
 	public ApplicationMenu(Scanner sc, CreateApplicationMenu createMenu, ApplicationSearchMenu searchMenu,
-			EditApplicationMenu editMenu) {
+			EditApplicationMenu editMenu, SelectApplicationMenu selectMenu) {
 		this.sc = sc;
 		this.createMenu = createMenu;
 		this.searchMenu = searchMenu;
 		this.editMenu = editMenu;
+		this.selectMenu = selectMenu;
 	}
 	
 	public void run() {  
@@ -31,7 +33,7 @@ public class ApplicationMenu {
 			System.out.println("[3] Edit Application");
 			System.out.println("[4] Delete Application");
 			System.out.println("[5] Display Applications");
-			System.out.println("[6] Select Application");
+			System.out.println("[6] Select Application (evaluate / decide / reopen)");
 			System.out.println("[7] Back");
 			System.out.print("Enter choice: ");
 			choice = InputValidator.getValidInt(this.sc, 1, 7);
@@ -50,12 +52,15 @@ public class ApplicationMenu {
 					break;
 					
 				case 4:
+					this.selectMenu.runDelete();
 					break;
 					
 				case 5:
+					this.selectMenu.displayAll();
 					break;
 				
 				case 6:
+					this.selectMenu.run();
 					break;
 				
 				case 7:
@@ -72,7 +77,7 @@ public class ApplicationMenu {
 	
 	public static void displayApplications(ArrayList<ApplicationModel> applications) {
 		if(applications.isEmpty()) {
-			System.out.print("No applications found");
+			System.out.println("No applications found");
 			return;
 		}
 		

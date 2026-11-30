@@ -42,8 +42,9 @@ public class Main {
 				offeringService, applicationService, programService);
 		ApplicationSearchMenu applicationSearchMenu = new ApplicationSearchMenu(applicationService, sc);
 		EditApplicationMenu editApplicationMenu = new EditApplicationMenu(applicationService, sc);
+		SelectApplicationMenu selectApplicationMenu = new SelectApplicationMenu(applicationService, sc);
 		ApplicationMenu applicationMenu = new ApplicationMenu(sc, createApplicationMenu, applicationSearchMenu,
-				editApplicationMenu);
+				editApplicationMenu, selectApplicationMenu);
 		
 		ApplicantMenu applicantMenu = new ApplicantMenu(sc);
 		DocumentsMenu documentsMenu = new DocumentsMenu(sc, applicationService);
