@@ -9,6 +9,15 @@ import java.util.ArrayList;
 
 public class DocumentDAO {
 	
+	//used by document search: joins application and applicant so searches can filter on
+	//student number/name and offering
+	public static final String BASE_SELECT = """
+			SELECT d.*
+			FROM document d
+			JOIN application a ON a.appno = d.appno
+			JOIN applicant ap ON ap.studno = a.studno
+			""";
+	
 	private DBConnection dbConn;
 	
 	public DocumentDAO(DBConnection dbConn) {
@@ -129,6 +138,14 @@ public class DocumentDAO {
 	
 	public boolean updateVerification(DocumentResult result, LocalDate verdate, String verifyby, String notes,
 			String appno, DocType doctype, int revno) throws SQLException{
+		try(Connection conn = this.dbConn.connect()){
+			return this.updateVerification(conn, result, verdate, verifyby, notes, appno, doctype, revno);
+		}
+	}
+	
+	//same update, on a connection the caller owns (used inside the evaluation-correction transaction)
+	private boolean updateVerification(Connection conn, DocumentResult result, LocalDate verdate, String verifyby,
+			String notes, String appno, DocType doctype, int revno) throws SQLException{
 		String query = """
 				UPDATE document
 				SET result = ? , verdate = ?, verifyby = ?, 
@@ -142,8 +159,7 @@ public class DocumentDAO {
 				)
 				""";
 		
-		try(Connection conn = this.dbConn.connect();
-			PreparedStatement pstmt = conn.prepareStatement(query)){
+		try(PreparedStatement pstmt = conn.prepareStatement(query)){
 			
 			pstmt.setString(1, result.toDatabaseValue());
 			pstmt.setDate(2, Date.valueOf(verdate));
@@ -165,6 +181,14 @@ public class DocumentDAO {
 	
 	public boolean replaceDocument(LocalDate recvdate, String docref,
 			String appno, DocType doctype, int revno) throws SQLException{
+		try(Connection conn = this.dbConn.connect()){
+			return this.replaceDocument(conn, recvdate, docref, appno, doctype, revno);
+		}
+	}
+	
+	//same update, on a connection the caller owns (used inside the evaluation-correction transaction)
+	private boolean replaceDocument(Connection conn, LocalDate recvdate, String docref,
+			String appno, DocType doctype, int revno) throws SQLException{
 		String query = """
 				UPDATE document
 				SET recvdate = ?, docref = ?, result = 'Pending',
@@ -180,8 +204,7 @@ public class DocumentDAO {
 				)
 				""";
 		
-		try(Connection conn = this.dbConn.connect();
-			PreparedStatement pstmt = conn.prepareStatement(query)){
+		try(PreparedStatement pstmt = conn.prepareStatement(query)){
 			
 			pstmt.setDate(1, Date.valueOf(recvdate));
 			pstmt.setString(2,  docref);
@@ -194,6 +217,117 @@ public class DocumentDAO {
 		}
 	}
 	
+	//deletes an erroneous category record; only while the application is still Submitted
+	public boolean deleteDocument(String appno, DocType doctype, int revno) throws SQLException{
+		String query = """
+				DELETE FROM document
+				WHERE appno = ?
+				AND doctype = ?
+				AND revno = ?
+				AND EXISTS(
+					SELECT 1 FROM application
+					WHERE appno = ?
+					AND status = 'Submitted'
+				)
+				""";
+		
+		try(Connection conn = this.dbConn.connect();
+			PreparedStatement pstmt = conn.prepareStatement(query)){
+			
+			pstmt.setString(1, appno);
+			pstmt.setString(2, doctype.toDatabaseValue());
+			pstmt.setInt(3, revno);
+			pstmt.setString(4, appno);
+			
+			return pstmt.executeUpdate() > 0;
+		}
+	}
+	
+	//runs a search built on BASE_SELECT; params are bound in order
+	public ArrayList<DocumentModel> getDocumentsBy(String query, String... params) throws SQLException{
+		ArrayList<DocumentModel> documents = new ArrayList<>();
+		
+		try(Connection conn = this.dbConn.connect();
+			PreparedStatement pstmt = conn.prepareStatement(query)){
+			
+			for(int i = 0; i < params.length; i++) {
+				pstmt.setString(i + 1, params[i]);
+			}
+			
+			try(ResultSet rs = pstmt.executeQuery()){
+				while(rs.next()) {
+					documents.add(this.instantiateDocument(rs));
+				}
+				return documents;
+			}
+		}
+	}
+	
+	/*
+	 * Evaluation corrections.
+	 * When an application is Evaluated, its score depends on its documents. Replacing a document
+	 * or changing its verification must clear that evaluation and return the application to
+	 * Submitted. Both writes run in ONE transaction on ONE connection: either both succeed, or
+	 * neither does and the prior valid state is kept.
+	 */
+	
+	//replaces a document of an Evaluated application and clears the evaluation
+	public boolean replaceAfterEvaluation(String appno, int appRevno, DocType doctype, int docRevno,
+			LocalDate recvdate, String docref) throws SQLException{
+		try(Connection conn = this.dbConn.connect()){
+			conn.setAutoCommit(false);
+			try {
+				if(!this.clearEvaluation(conn, appno, appRevno)
+						|| !this.replaceDocument(conn, recvdate, docref, appno, doctype, docRevno)) {
+					conn.rollback();
+					return false;
+				}
+				conn.commit();
+				return true;
+			}
+			catch(SQLException e) {
+				conn.rollback();
+				throw e;
+			}
+		}
+	}
+	
+	//changes the verification of a document of an Evaluated application and clears the evaluation
+	public boolean reverifyAfterEvaluation(String appno, int appRevno, DocType doctype, int docRevno,
+			DocumentResult result, LocalDate verdate, String verifyby, String notes) throws SQLException{
+		try(Connection conn = this.dbConn.connect()){
+			conn.setAutoCommit(false);
+			try {
+				if(!this.clearEvaluation(conn, appno, appRevno)
+						|| !this.updateVerification(conn, result, verdate, verifyby, notes, appno, doctype, docRevno)) {
+					conn.rollback();
+					return false;
+				}
+				conn.commit();
+				return true;
+			}
+			catch(SQLException e) {
+				conn.rollback();
+				throw e;
+			}
+		}
+	}
+	
+	//Evaluated -> Submitted with score/evaldate/evalby cleared (same rule as ApplicationDAO.resetEvalFields)
+	private boolean clearEvaluation(Connection conn, String appno, int appRevno) throws SQLException{
+		String query = """
+				UPDATE application
+				SET score = NULL, evaldate = NULL, evalby = NULL,
+				status = 'Submitted', revno = revno + 1
+				WHERE appno = ?
+				AND revno = ?
+				AND status = 'Evaluated'
+				""";
+		
+		try(PreparedStatement pstmt = conn.prepareStatement(query)){
+			pstmt.setString(1, appno);
+			pstmt.setInt(2, appRevno);
+			return pstmt.executeUpdate() == 1;
+		}
+	}
 }
-
-

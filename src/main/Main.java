@@ -25,6 +25,7 @@ public class Main {
 		OfferingDAO offeringDAO = new OfferingDAO(dbconn);
 		ApplicantDAO applicantDAO = new ApplicantDAO(dbconn);
 		ReportDAO reportDAO = new ReportDAO(dbconn);
+		DocumentDAO documentDAO = new DocumentDAO(dbconn);
 		
 		//services
 		ApplicantService applicantService = new ApplicantService(applicantDAO);
@@ -32,6 +33,8 @@ public class Main {
 		ProgramService programService = new ProgramService(programDAO);
 		ApplicationService applicationService = new ApplicationService(applicationDAO, programService,
 				offeringService, applicantService);
+		DocumentService documentService = new DocumentService(applicationService, offeringService,
+				programService, documentDAO);
 		ReportService reportService = new ReportService(reportDAO);	
 		//menus/uis (built innermost first, then passed to the menus that open them)
 		OfferingMenu offeringMenu = new OfferingMenu(sc);
@@ -47,7 +50,7 @@ public class Main {
 				editApplicationMenu, selectApplicationMenu);
 		
 		ApplicantMenu applicantMenu = new ApplicantMenu(sc);
-		DocumentsMenu documentsMenu = new DocumentsMenu(sc, applicationService);
+		DocumentsMenu documentsMenu = new DocumentsMenu(sc, documentService, applicationService);
 		ReportsMenu reportsMenu = new ReportsMenu(sc, reportService);
 		
 		MainMenu mainMenu = new MainMenu(sc, applicantMenu, programMenu,
