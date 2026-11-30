@@ -39,7 +39,7 @@ public class Main {
 		ProgramMenu programMenu = new ProgramMenu(sc, offeringMenu, renewalCheckMenu);
 		
 		CreateApplicationMenu createApplicationMenu = new CreateApplicationMenu(sc, applicantService,
-				offeringService, applicationService);
+				offeringService, applicationService, programService);
 		ApplicationSearchMenu applicationSearchMenu = new ApplicationSearchMenu(applicationService, sc);
 		EditApplicationMenu editApplicationMenu = new EditApplicationMenu(applicationService, sc);
 		ApplicationMenu applicationMenu = new ApplicationMenu(sc, createApplicationMenu, applicationSearchMenu,

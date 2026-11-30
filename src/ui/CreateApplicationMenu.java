@@ -1,8 +1,12 @@
 package ui;
 import java.util.Scanner;
+
+import enums.ProgramType;
 import service.*;
 import model.*;
 import util.*;
+
+import java.math.BigDecimal;
 import java.sql.*;
 
 public class CreateApplicationMenu {
@@ -11,13 +15,16 @@ public class CreateApplicationMenu {
 	private ApplicantService applicantService;
 	private OfferingService offeringService;
 	private ApplicationService applicationService;
+	private ProgramService programService;
 	
 	public CreateApplicationMenu(Scanner sc, ApplicantService applicantService,
-			OfferingService offeringService, ApplicationService applicationService) {
+			OfferingService offeringService, ApplicationService applicationService,
+			ProgramService programService) {
 		this.sc = sc;
 		this.applicantService = applicantService;
 		this.offeringService = offeringService;
 		this.applicationService = applicationService;
+		this.programService = programService;
 	}
 	
 	public void run() {
@@ -56,14 +63,22 @@ public class CreateApplicationMenu {
 			ApplicationMenu.displayOfferings();
 			System.out.print("Please enter offer no (0 to go back): ");
 			offerno = sc.nextLine();
+			offerno = offerno.trim();
 			
 			if (offerno.equals("0")) {
 				break;
 			}
 			
 			OfferingModel offering;
+			ProgramModel program;
 			try {
 				offering = this.offeringService.getOfferingByOfferno(offerno);
+				if(offering == null) {
+					System.out.println("No offering found!");
+					TerminalManager.pause(sc);
+					continue;
+				}
+				program = this.programService.getProgByProgCode(offering.getProgcode());
 			}
 			catch(SQLException e) {
 				System.out.println("Database error " + e.getMessage());
@@ -71,15 +86,30 @@ public class CreateApplicationMenu {
 				continue;
 			}
 			
-			if(offering == null) {
-				System.out.println("No offering found!");
+			
+			if(program == null) {
+				System.out.println("No program found!");
 				TerminalManager.pause(sc);
 				continue;
 			}
 			
+			BigDecimal entryavg = null;
+			BigDecimal income = null;
+			
+			if (program.getProgtype() == ProgramType.FIRSTAWARD) {
+				entryavg = InputValidator.getValidEntryavg(sc);
+				income = InputValidator.getValidIncome(sc);
+				if (entryavg == null || income == null) {
+					System.out.println("Invalid Input for entryavg or income or both!");
+					TerminalManager.pause(sc);
+					continue;
+				}
+			}
+			
+			String appno;
 			try {
-				this.applicationService.createApplication(applicant, offering);
-				System.out.println("Application Submitted!");
+				appno = this.applicationService.createApplication(applicant, offering, entryavg, income);
+				System.out.println("Application: " + appno + " submitted!");
 				TerminalManager.pause(sc);
 			}
 			catch(IllegalArgumentException e) {
@@ -88,6 +118,10 @@ public class CreateApplicationMenu {
 			}
 			catch(SQLException e) {
 				System.out.println("Database error " + e.getMessage());
+				TerminalManager.pause(sc);
+			}
+			catch(IllegalStateException e) {
+				System.out.println(e.getMessage());
 				TerminalManager.pause(sc);
 			}
 			

@@ -66,7 +66,7 @@ public class ApplicationDAO {
 	
 	public boolean existsByStudnoAndOfferno(String studno, String offerno) throws SQLException{
 		String query = """
-				SELECT COUNT (*)
+				SELECT COUNT(*)
 				FROM application
 				where studno = ?
 				and offerno = ?
@@ -122,7 +122,7 @@ public class ApplicationDAO {
 		String query = """
 				SELECT appno
 				FROM application
-				WHERE appno LIKE CONCAT('AP', 'YEAR(CURRDATE())', '%')
+				WHERE appno LIKE CONCAT('AP', YEAR(CURDATE()), '%')
 				ORDER BY appno DESC
 				LIMIT 1
 				""";
@@ -132,7 +132,7 @@ public class ApplicationDAO {
 			
 			try(ResultSet rs = pstmt.executeQuery()){
 				if(rs.next()) {
-					return rs.getNString("appno");
+					return rs.getString("appno");
 				}
 				return null;
 			}

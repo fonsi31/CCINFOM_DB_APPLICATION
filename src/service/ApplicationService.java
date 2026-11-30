@@ -35,7 +35,8 @@ public class ApplicationService {
 		return applicationDAO.retrieveAllApplications();
 	}
 	
-	public void createApplication(ApplicantModel applicant, OfferingModel offering) throws SQLException{
+	public String createApplication(ApplicantModel applicant, OfferingModel offering,
+			BigDecimal entryavg, BigDecimal income) throws SQLException{
 		String studno = applicant.getStudno();
 		String offerno = offering.getOfferno();
 		
@@ -48,11 +49,14 @@ public class ApplicationService {
 				 	"Student has already applied to this offering");
 		}
 		
+		//check if regdate of applicant is after today
+		if(applicant.getRegdate().isAfter(LocalDate.now())) {
+			throw new IllegalArgumentException(
+					"submission can't precede registration");
+		}
+		
 		//prepare the application's attributes
-		String appno = this.generateAppno();
 		LocalDate submitdt = LocalDate.now();
-		BigDecimal entryavg = null;
-		BigDecimal income = null;
 		ProgramModel program = this.programService.getProgByProgCode(offering.getProgcode());
 		
 		if(program == null) {
@@ -60,22 +64,24 @@ public class ApplicationService {
 					"No program found!");
 		}
 		
-		//ask for entryavg and income if offering is of firstaward progtype
-		if (program.getProgtype() == ProgramType.FIRSTAWARD) {
-			//ask user to enter entryavg and income
-			while (true) {
-				entryavg = InputValidator.getValidEntryavg(sc);
-				income = InputValidator.getValidIncome(sc);
-				
-				if (entryavg != null && income != null) {
-					break;
-				}
-				
-				System.out.println("Invalid Input/s!");
-				TerminalManager.pause(sc);
+		if(program.getProgtype() == ProgramType.FIRSTAWARD) {
+			if(entryavg == null || income == null) {
+				throw new IllegalArgumentException("FirstAward programs require both entryavg and income!");
+			}
+			if (entryavg.compareTo(BigDecimal.ZERO) < 0 || entryavg.compareTo(new BigDecimal("100")) > 0) {
+				throw new IllegalArgumentException("Invalid input for entryavg (should be between 0 and 100)");
+			}
+			if (income.compareTo(BigDecimal.ZERO) < 0) {
+				throw new IllegalArgumentException("income cannot be negative");
 			}
 		}
+		else {
+			entryavg = null;
+			income = null;
+		}
 		
+		String appno = this.generateAppno()
+;		
 		//instantiate an application object
 		ApplicationModel application = new ApplicationModel(
 				appno, studno, offerno, submitdt, entryavg, income);
@@ -83,12 +89,11 @@ public class ApplicationService {
 		//insert to db
 		boolean success = applicationDAO.insertApplication(application);
 		
-		if(success) {
-			System.out.println("Application successfully created!");
+		if (!success) {
+			throw new IllegalArgumentException("Error in creating the application");
 		}
-		else {
-			System.out.println("Application was not created");
-		}
+		
+		return application.getAppno();
 	}
 	
 	//checks if offering is still open and application is still within the application window
