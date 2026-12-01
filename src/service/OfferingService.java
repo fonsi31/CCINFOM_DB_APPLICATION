@@ -134,4 +134,8 @@ public class OfferingService {
 			throw new IllegalArgumentException("Dates must use the format YYYY-MM-DD");
 		}
 	}
+	
+	private void createOffering() throws SQLException{
+		
+	}
 }

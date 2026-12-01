@@ -1,18 +1,28 @@
 package ui;
 
+import java.util.ArrayList;
 import java.util.InputMismatchException;
 import java.util.Scanner;
+import java.sql.SQLException;
+import enums.ProgramType;
+import model.*;
+import service.*;
 import util.TerminalManager;
 
 public class ProgramMenu { 
 	private Scanner sc;
 	private OfferingMenu offeringMenu;
 	private RenewalCheckMenu renewalCheckMenu;
+	private ProgramService programService;
+	private OfferingService offeringService;
 	
-	public ProgramMenu(Scanner sc, OfferingMenu offeringMenu, RenewalCheckMenu renewalCheckMenu){
+	public ProgramMenu(Scanner sc, OfferingMenu offeringMenu, RenewalCheckMenu renewalCheckMenu,
+			ProgramService programService, OfferingService offeringService){
 		this.sc = sc;
 		this.offeringMenu = offeringMenu;
 		this.renewalCheckMenu = renewalCheckMenu;
+		this.programService = programService;
+		this.offeringService = offeringService;
 	}
 	
 	public void start() {
@@ -52,12 +62,21 @@ public class ProgramMenu {
 		}
 	}
 	
+	//Select Program: choose one program, show its saved values and offerings, then open its workspace
+	//(offerings and renewal checks work inside the selected program)
 	private void selectProgramMenu(){
+		ProgramModel program = this.promptProgram();
+		if(program == null) {
+			return;
+		}
+
 		boolean selecting = true;
 		int selectMenuChoice = -1;
 
 		while (selecting) {
-			selectingMenuDecision();
+			TerminalManager.clearScreen();
+			this.showProgram(program);
+			selectingMenuDecision(program);
 			selectMenuChoice = -1;
 			System.out.print("Enter choice: ");
 
@@ -70,16 +89,96 @@ public class ProgramMenu {
 			}
 
 			if (selectMenuChoice == 1){
-				offeringMenu.start();
+				offeringMenu.start();	//TODO: pass the selected program once offering management is built
 			} else if (selectMenuChoice == 2){
-				renewalCheckMenu.start();
+				renewalCheckMenu.start(program);
 			} else if (selectMenuChoice == 0){
 				selecting = false;
 			} else {
 				System.out.println("Invalid input.");
+				TerminalManager.pause(sc);
+			}
+
+			//reload so the details shown are current after returning from a workspace
+			try {
+				ProgramModel reloaded = this.programService.getProgByProgCode(program.getProgcode());
+				if(reloaded != null) {
+					program = reloaded;
+				}
+			}
+			catch(SQLException e) {
+				System.out.println("Database error " + e.getMessage());
 			}
 		}
-	}	
+	}
+	
+	//asks for a program code until one is found; null when the user goes back
+	private ProgramModel promptProgram() {
+		while(true) {
+			TerminalManager.clearScreen();
+			System.out.println("============= Select Program =============");
+			try {
+				for(ProgramModel p : this.programService.getAllPrograms()) {
+					System.out.printf("   %-8s %-11s %s%n", p.getProgcode(),
+							p.getProgtype().toDatabaseValue(), p.getProgname());
+				}
+			}
+			catch(SQLException e) {
+				System.out.println("Database error " + e.getMessage());
+			}
+			System.out.println();
+			System.out.print("Enter program code (0 to go back): ");
+			String progcode = sc.nextLine().trim();
+			if(progcode.equals("0")) {
+				return null;
+			}
+
+			try {
+				ProgramModel program = this.programService.getProgByProgCode(progcode);
+				if(program != null) {
+					return program;
+				}
+				System.out.println("No program found with code " + progcode + ".");
+			}
+			catch(SQLException e) {
+				System.out.println("Database error " + e.getMessage());
+			}
+			TerminalManager.pause(sc);
+		}
+	}
+	
+	//saved program values and its offerings (spec: "Selection loads saved program values and offerings")
+	private void showProgram(ProgramModel program) {
+		System.out.println("Program:  " + program.getProgcode() + " - " + program.getProgname());
+		System.out.println("Agency:   " + program.getAgencode());
+		System.out.println("Model:    " + program.getProgtype().toDatabaseValue()
+				+ "   Active: " + (program.isActive() == 1 ? "yes" : "no"));
+		if(program.getProgtype() == ProgramType.FIRSTAWARD) {
+			System.out.println("Thresholds: entry average at least " + program.getEntrymin()
+					+ ", income at most " + program.getIncomecp());
+		}
+		else {
+			System.out.println("Thresholds: at least " + program.getMinunits()
+					+ " units, GPA no greater than " + program.getMaxgpa());
+		}
+
+		System.out.println();
+		System.out.println("Offerings:");
+		try {
+			ArrayList<OfferingModel> offerings = this.offeringService.getOfferingsByProg(program.getProgcode());
+			if(offerings.isEmpty()) {
+				System.out.println("   (none)");
+			}
+			for(OfferingModel o : offerings) {
+				System.out.printf("   %-10s %-10s %s to %s  slots %d  %s%n", o.getOfferno(),
+						o.getStatus().toDatabaseValue(), o.getOpendt(), o.getClosedt(), o.getSlots(), o.getTitle());
+			}
+		}
+		catch(SQLException e) {
+			System.out.println("Database error " + e.getMessage());
+		}
+		System.out.println();
+	}
 	
 	public void manageProgramMenu(){
 			TerminalManager.clearScreen();
@@ -92,11 +191,12 @@ public class ProgramMenu {
             System.out.println("[0] Return to Main Menu");	
 	}
 	
-	private void selectingMenuDecision(){
-			TerminalManager.clearScreen();		
-            System.out.println("Manage Programs: ");
+	private void selectingMenuDecision(ProgramModel program){
+            System.out.println("Manage " + program.getProgcode() + ": ");
             System.out.println("[1] Manage Offerings");
-            System.out.println("[2] Manage Renewal Checks");		
+            if(program.getProgtype() == ProgramType.RENEWAL) {
+                System.out.println("[2] Manage Renewal Checks");
+            }
             System.out.println("[0] Return");		
 	}
 	

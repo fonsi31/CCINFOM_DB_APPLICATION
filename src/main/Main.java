@@ -26,6 +26,7 @@ public class Main {
 		ApplicantDAO applicantDAO = new ApplicantDAO(dbconn);
 		ReportDAO reportDAO = new ReportDAO(dbconn);
 		DocumentDAO documentDAO = new DocumentDAO(dbconn);
+		RenewCheckDAO renewCheckDAO = new RenewCheckDAO(dbconn);
 		
 		//services
 		ApplicantService applicantService = new ApplicantService(applicantDAO);
@@ -35,11 +36,15 @@ public class Main {
 				offeringService, applicantService);
 		DocumentService documentService = new DocumentService(applicationService, offeringService,
 				programService, documentDAO);
+		RenewCheckService renewCheckService = new RenewCheckService(applicationService, offeringService,
+				programService, renewCheckDAO);
 		ReportService reportService = new ReportService(reportDAO);	
 		//menus/uis (built innermost first, then passed to the menus that open them)
 		OfferingMenu offeringMenu = new OfferingMenu(sc);
-		RenewalCheckMenu renewalCheckMenu = new RenewalCheckMenu(sc);
-		ProgramMenu programMenu = new ProgramMenu(sc, offeringMenu, renewalCheckMenu);
+		RenewalCheckMenu renewalCheckMenu = new RenewalCheckMenu(sc, renewCheckService,
+				applicationService, applicantService);
+		ProgramMenu programMenu = new ProgramMenu(sc, offeringMenu, renewalCheckMenu,
+				programService, offeringService);
 		
 		CreateApplicationMenu createApplicationMenu = new CreateApplicationMenu(sc, applicantService,
 				offeringService, applicationService, programService);
