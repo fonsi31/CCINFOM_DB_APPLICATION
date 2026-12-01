@@ -85,10 +85,23 @@ public class ApplicationService {
 				appno, studno, offerno, submitdt, entryavg, income);
 		
 		//insert to db
-		boolean success = applicationDAO.insertApplication(application);
+		boolean success;
+		try {
+			success = applicationDAO.insertApplication(application);
+		}
+		catch(SQLIntegrityConstraintViolationException e) {
+			//another save got in first: same student/offering, or the applicant was deleted meanwhile
+			if(this.applicationDAO.existsByStudnoAndOfferno(studno, offerno)) {
+				throw new IllegalArgumentException("Student has already applied to this offering");
+			}
+			throw new IllegalStateException(
+					"The applicant or offering was changed or deleted by another user. Please reload");
+		}
 		
 		if (!success) {
-			throw new IllegalArgumentException("Error in creating the application");
+			//insertApplication only inserts while the offering is Open and today is inside its window
+			throw new IllegalStateException(
+					"Offering is no longer open for applications (it was closed, cancelled or its dates changed)");
 		}
 		
 		return application.getAppno();

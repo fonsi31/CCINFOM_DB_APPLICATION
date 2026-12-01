@@ -51,7 +51,7 @@ public class Main {
 		ApplicationMenu applicationMenu = new ApplicationMenu(sc, createApplicationMenu, applicationSearchMenu,
 				editApplicationMenu, selectApplicationMenu);
 		
-		ApplicantMenu applicantMenu = new ApplicantMenu(sc);
+		ApplicantMenu applicantMenu = new ApplicantMenu(sc, applicantService, applicationService);
 		DocumentsMenu documentsMenu = new DocumentsMenu(sc, documentService, applicationService);
 		ReportsMenu reportsMenu = new ReportsMenu(sc, reportService);
 		

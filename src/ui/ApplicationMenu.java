@@ -92,7 +92,4 @@ public class ApplicationMenu {
 		}
 	}
 	
-	public static void displayOfferings() {
-		//use service to retrieve offerings by application
-	}
 }

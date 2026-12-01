@@ -29,38 +29,25 @@ public class CreateApplicationMenu {
 	
 	public void run() {
 		
-		String applicantno;
 		String offerno;
 		
 		while (true) {
 			TerminalManager.clearScreen();
 			System.out.println("=========== Applicant Selection ============");
-			ApplicantMenu.displayApplicants();
-			System.out.print("Please enter applicant no (0 to go back): ");
-			applicantno = sc.nextLine();
-			
-			if (applicantno.equals("0")) {
+			ApplicantModel applicant = ApplicantMenu.pickApplicant(sc, this.applicantService);
+			if(applicant == null) {
 				break;
 			}
+			System.out.println("Applicant: " + applicant.getStudno() + " - " + applicant.getFullname());
+			System.out.println();
 			
-			ApplicantModel applicant;
+			System.out.println("Open offerings accepting applications today:");
 			try {
-				applicant = this.applicantService.findByStudno(applicantno);
+				OfferingMenu.displayOfferings(this.offeringService.getOpenOfferings());
 			}
 			catch(SQLException e) {
 				System.out.println("Database error " + e.getMessage());
-				TerminalManager.pause(sc);
-				continue;
 			}
-			
-			if(applicant == null) {
-				System.out.println("No applicant found!");
-				TerminalManager.pause(sc);
-				continue;
-			}
-			
-			System.out.println("Select an offering to apply on (0 to go back): ");
-			ApplicationMenu.displayOfferings();
 			System.out.print("Please enter offer no (0 to go back): ");
 			offerno = sc.nextLine();
 			offerno = offerno.trim();
