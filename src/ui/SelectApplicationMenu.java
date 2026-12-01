@@ -5,11 +5,15 @@ import util.*;
 import model.*;
 import enums.ApplicationStatus;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Scanner;
 import java.sql.*;
+import enums.DocType;
+import enums.ProgramType;
 
 /**
- * Loads one application and runs the actions that change its state:
+ * Loads one application with its context (applicant profile, offering, documents and any
+ * renewal check) and runs the actions that change its state:
  * evaluate, record a decision, reopen an evaluation, and delete.
  * All business rules are checked by ApplicationService; this class only
  * collects input, calls the service and shows the result.
@@ -18,10 +22,23 @@ public class SelectApplicationMenu {
 
 	private ApplicationService applicationService;
 	private Scanner sc;
+	//read-only context shown with the selected application
+	private ApplicantService applicantService;
+	private OfferingService offeringService;
+	private ProgramService programService;
+	private DocumentService documentService;
+	private RenewCheckService renewCheckService;
 
-	public SelectApplicationMenu(ApplicationService applicationService, Scanner sc) {
+	public SelectApplicationMenu(ApplicationService applicationService, Scanner sc,
+			ApplicantService applicantService, OfferingService offeringService, ProgramService programService,
+			DocumentService documentService, RenewCheckService renewCheckService) {
 		this.applicationService = applicationService;
 		this.sc = sc;
+		this.applicantService = applicantService;
+		this.offeringService = offeringService;
+		this.programService = programService;
+		this.documentService = documentService;
+		this.renewCheckService = renewCheckService;
 	}
 
 	//[5] Display Applications
@@ -297,6 +314,79 @@ public class SelectApplicationMenu {
 		System.out.println("Evaluated by:    " + show(a.getEvalby()));
 		System.out.println("Decision date:   " + show(a.getDecdate()));
 		System.out.println("Remarks:         " + show(a.getRemarks()));
+		
+		this.showContext(a);
+	}
+	
+	//spec: "Selection loads saved application values, profile, and offering context,
+	//documents, and any renewal check" (read-only here; changes go through their own menus)
+	private void showContext(ApplicationModel a) {
+		try {
+			ApplicantModel ap = this.applicantService.findByStudno(a.getStudno());
+			System.out.println();
+			System.out.println("--- Applicant ---");
+			if(ap == null) {
+				System.out.println("(not found)");
+			}
+			else {
+				String college = this.applicantService.getCollegeName(ap.getCollcode());
+				System.out.println(ap.getStudno() + " - " + ap.getFullname() + " | " + ap.getEmail()
+						+ (ap.getMobile() == null ? "" : " | " + ap.getMobile()));
+				System.out.println(ap.getCollcode() + (college == null ? "" : " - " + college)
+						+ " | " + ap.getCourse() + " | registered " + ap.getRegdate());
+			}
+			
+			OfferingModel o = this.offeringService.getOfferingByOfferno(a.getOfferno());
+			ProgramModel p = (o == null) ? null : this.programService.getProgByProgCode(o.getProgcode());
+			System.out.println();
+			System.out.println("--- Offering ---");
+			if(o == null) {
+				System.out.println("(not found)");
+			}
+			else {
+				System.out.println(o.getOfferno() + " - " + o.getTitle() + " | " + o.getStatus().toDatabaseValue()
+						+ " | applications " + o.getOpendt() + " to " + o.getClosedt() + " | slots " + o.getSlots());
+			}
+			if(p != null) {
+				String thresholds = (p.getProgtype() == ProgramType.FIRSTAWARD)
+						? "entry average >= " + p.getEntrymin() + ", income <= " + p.getIncomecp()
+						: "units >= " + p.getMinunits() + ", GPA <= " + p.getMaxgpa();
+				System.out.println("Program " + p.getProgcode() + " - " + p.getProgname()
+						+ " (" + p.getProgtype().toDatabaseValue() + ": " + thresholds + ")");
+			}
+			
+			System.out.println();
+			System.out.println("--- Documents ---");
+			ArrayList<DocType> required = this.documentService.getRequiredDocTypes(a);
+			StringBuilder status = new StringBuilder("Required: ");
+			for(DocType type : required) {
+				DocumentModel d = this.documentService.findDocument(a.getAppno(), type);
+				status.append(type.toDatabaseValue()).append(" ")
+					  .append(d == null ? "MISSING" : d.getResult().toDatabaseValue()).append("   ");
+			}
+			System.out.println(status.toString().trim());
+			DocumentsMenu.displayDocuments(this.documentService.getDocumentsOf(a.getAppno()), false);
+			
+			if(p != null && p.getProgtype() == ProgramType.RENEWAL) {
+				System.out.println();
+				System.out.println("--- Renewal check ---");
+				RenewCheckModel check = this.renewCheckService.findByAppno(a.getAppno());
+				if(check == null) {
+					System.out.println("None recorded (needed before evaluation)");
+				}
+				else {
+					ArrayList<RenewCheckModel> one = new ArrayList<>();
+					one.add(check);
+					RenewalCheckMenu.displayChecks(one);
+				}
+			}
+		}
+		catch(SQLException e) {
+			System.out.println("Database error " + e.getMessage());
+		}
+		catch(IllegalArgumentException | IllegalStateException e) {
+			System.out.println(e.getMessage());
+		}
 	}
 
 	private static String show(Object value) {

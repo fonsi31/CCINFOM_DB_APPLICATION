@@ -385,6 +385,10 @@ public class OfferingService {
 		remarks = this.optionalText(remarks, "Remarks", 255);
 		
 		if(opendt == null || closedt == null || coverst == null || coverend == null) {
+			throw new IllegalArgumentException("All four dates are required");
+		}
+		
+		if(opendt == null || closedt == null || coverst == null || coverend == null) {
 		    throw new IllegalArgumentException("All four dates are required");
 		}
 		

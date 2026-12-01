@@ -58,7 +58,7 @@ public class ReportService {
 
 		if (model.equalsIgnoreCase("All")) {
 			model = "All";
-		} else if (model.equalsIgnoreCase("FirstAward")) {
+		} else if (model.replace(" ", "").equalsIgnoreCase("FirstAward")) {
 			model = "FirstAward";
 		} else if (model.equalsIgnoreCase("Renewal")) {
 			model = "Renewal";
@@ -93,18 +93,22 @@ public class ReportService {
         model = model == null || model.isBlank() ? "All" : model.trim();
         status = status == null || status.isBlank() ? "All" : status.trim();
 
-        if (!model.equals("All") &&
-            !model.equals("FirstAward") &&
-            !model.equals("Renewal")) {
+        if (model.equalsIgnoreCase("All")) {
+            model = "All";
+        } else if (model.replace(" ", "").equalsIgnoreCase("FirstAward")) {
+            model = "FirstAward";
+        } else if (model.equalsIgnoreCase("Renewal")) {
+            model = "Renewal";
+        } else {
             throw new IllegalArgumentException("Invalid program model.");
         }
 
-        if (!status.equals("All") &&
-            !status.equals("Submitted") &&
-            !status.equals("Evaluated") &&
-            !status.equals("Approved") &&
-            !status.equals("Rejected") &&
-            !status.equals("Withdrawn")) {
+        if (!status.equalsIgnoreCase("All") &&
+            !status.equalsIgnoreCase("Submitted") &&
+            !status.equalsIgnoreCase("Evaluated") &&
+            !status.equalsIgnoreCase("Approved") &&
+            !status.equalsIgnoreCase("Rejected") &&
+            !status.equalsIgnoreCase("Withdrawn")) {
             throw new IllegalArgumentException("Invalid application status.");
         }
 

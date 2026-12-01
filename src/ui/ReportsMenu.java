@@ -242,7 +242,7 @@ private void applicationsReceivedByOfferingReport() {
                     row.offerno(),
                     row.title(),
                     row.progcode(),
-                    row.progtype(),
+                    row.progtype().equals("FirstAward") ? "First Award": row.progtype(),
                     row.totalApplications(),
                     row.earliestSubmission() == null ? "-" : row.earliestSubmission(),
                     row.latestSubmission() == null ? "-" : row.latestSubmission()
@@ -328,7 +328,7 @@ private void applicationsReceivedByOfferingReport() {
 					start, end, programCode, model, status, minimum);
 
 			System.out.println();
-			System.out.println("Application Evaluation Summary");
+			System.out.println("Member 3 | Application Evaluation Summary");
 			System.out.println("Date basis: Evaluation Date");
 			System.out.println("Period: " + start + " to " + end);
 			System.out.println("Program: " + (programCode.isEmpty() ? "All" : programCode));
@@ -432,7 +432,7 @@ private void applicationsReceivedByOfferingReport() {
                     start, end, category, result, applicationRef, minimum);
 
             System.out.println();
-            System.out.println("Document Submissions by Verification Result");
+            System.out.println("Member 4 | Document Submissions by Verification Result");
             System.out.println("Date basis: Document Receipt Date");
             System.out.println("Period: " + start + " to " + end);
             System.out.println("Category: " + category);

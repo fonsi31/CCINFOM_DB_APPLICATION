@@ -35,13 +35,7 @@ public class OfferingModel {
         this.closedt = closedt;
         this.coverstart = coverstart;
         this.coverend = coverend;
-        
-        if(slots < 0) {
-        	this.slots = 0;
-        }
-        else {
-        	this.slots = slots;
-        }
+        this.slots = slots;	//validated by OfferingService (must be > 0); never silently changed here
     }
     
     //constructor for retrieval
