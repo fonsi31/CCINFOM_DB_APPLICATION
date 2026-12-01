@@ -84,4 +84,124 @@ public class ApplicantDAO {
 			}
 		}
 	}
+	
+	public boolean insertApplicant(ApplicantModel applicant) throws SQLException {
+		String query = """
+				INSERT INTO applicant
+					(studno, fullname, email, mobile, regdate, collcode, course)
+				     VALUES (?, ?, ?, ?, ?, ?, ?)
+				""";
+
+		try (Connection conn = this.dbConn.connect();
+			 PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+			pstmt.setString(1, applicant.getStudno());
+			pstmt.setString(2, applicant.getFullname());
+			pstmt.setString(3, applicant.getEmail());
+
+			if (applicant.getMobile() == null || applicant.getMobile().isBlank()) {
+				pstmt.setNull(4, Types.VARCHAR);
+			}
+			else {
+				pstmt.setString(4, applicant.getMobile());
+			}
+
+			pstmt.setDate(5, Date.valueOf(applicant.getRegdate()));
+			pstmt.setString(6, applicant.getCollcode());
+			pstmt.setString(7, applicant.getCourse());
+
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+	
+
+	public boolean updateApplicant(ApplicantModel applicant) throws SQLException {
+		String query = """
+				UPDATE applicant ap
+				SET fullname = ?,
+					email = ?,
+					mobile = ?,
+					regdate = ?,
+					collcode = ?,
+					course = ?,
+					revno = revno + 1
+				WHERE ap.studno = ?
+					AND ap.revno = ?
+					AND NOT EXISTS (
+						SELECT 1
+						FROM application a
+						WHERE a.studno = ap.studno
+							AND a.submitdt < ?
+					)
+				""";
+
+		try (Connection conn = this.dbConn.connect();
+			 PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+			pstmt.setString(1, applicant.getFullname());
+			pstmt.setString(2, applicant.getEmail());
+
+			if (applicant.getMobile() == null || applicant.getMobile().isBlank()) {
+				pstmt.setNull(3, Types.VARCHAR);
+			}
+			else {
+				pstmt.setString(3, applicant.getMobile());
+			}
+
+			pstmt.setDate(4, Date.valueOf(applicant.getRegdate()));
+			pstmt.setString(5, applicant.getCollcode());
+			pstmt.setString(6, applicant.getCourse());
+
+			pstmt.setString(7, applicant.getStudno());
+			pstmt.setInt(8, applicant.getRevno());
+			pstmt.setDate(9, Date.valueOf(applicant.getRegdate()));
+
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+	
+
+	public boolean deleteApplicant(ApplicantModel applicant) throws SQLException {
+		String query = """
+				DELETE FROM applicant
+				WHERE studno = ?
+					AND revno = ?
+					AND NOT EXISTS (
+						SELECT 1
+						FROM application
+						WHERE application.studno = applicant.studno
+					)
+				""";
+
+		try (Connection conn = this.dbConn.connect();
+			 PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+			pstmt.setString(1, applicant.getStudno());
+			pstmt.setInt(2, applicant.getRevno());
+
+			return pstmt.executeUpdate() == 1;
+		}
+	}
+	
+	
+	public boolean collegeExists(String collcode) throws SQLException {
+		String query = """
+				SELECT 1
+				FROM college
+				WHERE collcode = ?
+				LIMIT 1
+				""";
+
+		try (Connection conn = this.dbConn.connect();
+			 PreparedStatement pstmt = conn.prepareStatement(query)) {
+
+			pstmt.setString(1, collcode);
+
+			try (ResultSet rs = pstmt.executeQuery()) {
+				return rs.next();
+			}
+		}
+	}
+	
+	
 }
