@@ -8,7 +8,25 @@ public class TerminalManager {
 	}
 	
 	public static void clearScreen() {
-		System.out.print("\n".repeat(50));
+		if (System.console() == null) {
+			System.out.println();
+			System.out.println("============================================================");
+			return;
+		}
+		try {
+	        if (System.getProperty("os.name").toLowerCase().contains("windows")) {
+	            //cmd / PowerShell: run the real cls command in this same window
+	            new ProcessBuilder("cmd", "/c", "cls").inheritIO().start().waitFor();
+	        }
+	        else {
+	            //Mac / Linux terminals: ANSI "move cursor home" + "clear screen"
+	            System.out.print("\033[H\033[2J");
+	            System.out.flush();
+	        }
+	    }
+	    catch (Exception e) {
+	        System.out.println();   //if clearing fails, just continue on a new line
+	    }
 	}
 	
 	public static void pause(Scanner sc) {

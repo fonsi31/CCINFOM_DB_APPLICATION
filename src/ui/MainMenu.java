@@ -55,6 +55,7 @@ public class MainMenu {
 				running = false;
 			} else {
 				System.out.println("Invalid input.");
+				TerminalManager.pause(sc);
 			}
             System.out.println();
 		}
