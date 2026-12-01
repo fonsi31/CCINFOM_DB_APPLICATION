@@ -37,7 +37,7 @@ public class Main {
 				programService, renewCheckDAO);
 		ReportService reportService = new ReportService(reportDAO);	
 		//menus/uis (built innermost first, then passed to the menus that open them)
-		OfferingMenu offeringMenu = new OfferingMenu(sc);
+		OfferingMenu offeringMenu = new OfferingMenu(sc, offeringService, applicationService);
 		RenewalCheckMenu renewalCheckMenu = new RenewalCheckMenu(sc, renewCheckService,
 				applicationService, applicantService);
 		ProgramMenu programMenu = new ProgramMenu(sc, offeringMenu, renewalCheckMenu,

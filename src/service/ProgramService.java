@@ -92,6 +92,14 @@ public class ProgramService {
 		return this.programDAO.getProgramsBy(query, identifier);
 	}
 	
+	//saved name of an agency, or null when the code doesn't exist (for the menus)
+	public String getAgencyName(String agencode) throws SQLException{
+		if(agencode == null || agencode.trim().isEmpty()) {
+			return null;
+		}
+		return this.programDAO.getAgencyName(agencode.trim());
+	}
+	
 	//---------------------------------------------------------------------------------
 	// Create
 	//---------------------------------------------------------------------------------
