@@ -1,0 +1,6 @@
+# Copy this file to db.properties (in the project root) and fill in your own values.
+# db.properties is git-ignored, so your password never gets committed.
+
+db.url=jdbc:mysql://localhost:3306/g08_scholapp
+db.user=root
+db.password=

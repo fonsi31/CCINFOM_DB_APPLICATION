@@ -12,12 +12,9 @@ public class Main {
 		//Scanner
 		Scanner sc = new Scanner(System.in);
 		
-		//database connectivity instantiation (see util.DBConnection)
-		String database = System.getenv().getOrDefault("CCINFOM_DB_NAME", "g08_scholapp");
-		String url = "jdbc:mysql://localhost:3306/" + database;
-		String user = "ccinfom_app";
-		String pw = new String(System.console().readPassword("MySQL password: "));
-		DBConnection dbconn = new DBConnection(url, user, pw);
+		//database connectivity instantiation (see DBConfig.java and DBConnection.java)
+		DBConfig config = DBConfig.load(sc);
+		DBConnection dbconn = new DBConnection(config.getUrl(), config.getUser(), config.getPassword());
 		
 		//daos
 		ApplicationDAO applicationDAO = new ApplicationDAO(dbconn);

@@ -1,3 +1,6 @@
 *.class
 /bin/
 *.pdf
+*.txt
+*.properties
+!
