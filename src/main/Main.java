@@ -12,12 +12,9 @@ public class Main {
 		//Scanner
 		Scanner sc = new Scanner(System.in);
 		
-		//database connectivity instantiation (see util.DBConnection)
-		String database = System.getenv().getOrDefault("CCINFOM_DB_NAME", "g08_scholapp");
-		String url = "jdbc:mysql://localhost:3306/" + database;
-		String user = "ccinfom_app";
-		String pw = new String(System.console().readPassword("MySQL password: "));
-		DBConnection dbconn = new DBConnection(url, user, pw);
+		//database connectivity instantiation (see DBConfig.java and DBConnection.java)
+		DBConfig config = DBConfig.load(sc);
+		DBConnection dbconn = new DBConnection(config.getUrl(), config.getUser(), config.getPassword());
 		
 		//daos
 		ApplicationDAO applicationDAO = new ApplicationDAO(dbconn);
@@ -26,6 +23,7 @@ public class Main {
 		ApplicantDAO applicantDAO = new ApplicantDAO(dbconn);
 		ReportDAO reportDAO = new ReportDAO(dbconn);
 		DocumentDAO documentDAO = new DocumentDAO(dbconn);
+		RenewCheckDAO renewCheckDAO = new RenewCheckDAO(dbconn);
 		
 		//services
 		ApplicantService applicantService = new ApplicantService(applicantDAO);
@@ -35,11 +33,15 @@ public class Main {
 				offeringService, applicantService);
 		DocumentService documentService = new DocumentService(applicationService, offeringService,
 				programService, documentDAO);
+		RenewCheckService renewCheckService = new RenewCheckService(applicationService, offeringService,
+				programService, renewCheckDAO);
 		ReportService reportService = new ReportService(reportDAO);	
 		//menus/uis (built innermost first, then passed to the menus that open them)
 		OfferingMenu offeringMenu = new OfferingMenu(sc);
-		RenewalCheckMenu renewalCheckMenu = new RenewalCheckMenu(sc);
-		ProgramMenu programMenu = new ProgramMenu(sc, offeringMenu, renewalCheckMenu);
+		RenewalCheckMenu renewalCheckMenu = new RenewalCheckMenu(sc, renewCheckService,
+				applicationService, applicantService);
+		ProgramMenu programMenu = new ProgramMenu(sc, offeringMenu, renewalCheckMenu,
+				programService, offeringService);
 		
 		CreateApplicationMenu createApplicationMenu = new CreateApplicationMenu(sc, applicantService,
 				offeringService, applicationService, programService);
@@ -49,7 +51,7 @@ public class Main {
 		ApplicationMenu applicationMenu = new ApplicationMenu(sc, createApplicationMenu, applicationSearchMenu,
 				editApplicationMenu, selectApplicationMenu);
 		
-		ApplicantMenu applicantMenu = new ApplicantMenu(sc);
+		ApplicantMenu applicantMenu = new ApplicantMenu(sc, applicantService);
 		DocumentsMenu documentsMenu = new DocumentsMenu(sc, documentService, applicationService);
 		ReportsMenu reportsMenu = new ReportsMenu(sc, reportService);
 		
