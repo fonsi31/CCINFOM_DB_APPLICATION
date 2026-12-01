@@ -27,8 +27,8 @@ public class Main {
 		
 		//services
 		ApplicantService applicantService = new ApplicantService(applicantDAO);
-		OfferingService offeringService = new OfferingService(offeringDAO);
 		ProgramService programService = new ProgramService(programDAO);
+		OfferingService offeringService = new OfferingService(offeringDAO, programService);
 		ApplicationService applicationService = new ApplicationService(applicationDAO, programService,
 				offeringService, applicantService);
 		DocumentService documentService = new DocumentService(applicationService, offeringService,

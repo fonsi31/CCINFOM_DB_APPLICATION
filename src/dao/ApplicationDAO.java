@@ -90,7 +90,11 @@ public class ApplicationDAO {
 		String query = """
 				INSERT INTO application
 				(appno, studno, offerno, submitdt, entryavg, income)
-				VALUES (?, ?, ?, ?, ?, ?)
+				SELECT ?, ?, ?, ?, ?, ?
+				FROM offering
+				WHERE offerno = ?
+				AND status = 'Open'
+				AND ? BETWEEN opendt and closedt
 				""";
 				
 			try(Connection conn = this.dbConn.connect();
@@ -113,6 +117,9 @@ public class ApplicationDAO {
 		        } else {
 		            pstmt.setBigDecimal(6, application.getIncome());
 		        }
+				
+				pstmt.setString(7, application.getOfferno());
+				pstmt.setDate(8, Date.valueOf(application.getSubmitdt()));
 				
 				return pstmt.executeUpdate() > 0;
 			}
