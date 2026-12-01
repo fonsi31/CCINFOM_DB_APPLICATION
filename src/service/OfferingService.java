@@ -218,7 +218,7 @@ public class OfferingService {
 			
 			if(!success) {
 				throw new IllegalStateException(
-						"Program " + progcode + " was deactivated by another user. Please reload");
+						"Program " + progcode + " was deactivated or deleted by another user. Please reload");
 			}
 			return offerno;
 		}
